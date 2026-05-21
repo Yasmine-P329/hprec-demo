@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workday — HPREC Demo</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Source Sans 3',sans-serif;background:#f3f4f6;color:#1f2937;overflow:hidden}
+:root{
+  --blue:#0875e1;--navy:#003b6f;--green:#16a34a;--green-l:#dcfce7;
+  --amber:#d97706;--amber-l:#fef3c7;--red:#dc2626;--red-l:#fee2e2;
+  --gray-l:#f3f4f6;--gray-b:#d1d5db;--gray-t:#6b7280;
+}
+
+/* ── OVERLAY ── */
+#ov{position:fixed;inset:0;background:rgba(0,59,111,0.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:9999;padding:32px}
+#ov h1{color:#fff;font-size:26px;font-weight:700;text-align:center}
+#ov p{color:rgba(255,255,255,0.7);font-size:14px;text-align:center;max-width:420px;line-height:1.7}
+#startBtn{padding:14px 40px;background:var(--blue);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;font-family:inherit}
+#ov small{color:rgba(255,255,255,0.35);font-size:12px}
+
+/* ── CURSOR ── */
+#cur{position:fixed;width:22px;height:22px;border-radius:50%;background:rgba(8,117,225,0.9);box-shadow:0 0 0 6px rgba(8,117,225,0.25);pointer-events:none;z-index:8888;transform:translate(-50%,-50%);transition:left 0.8s cubic-bezier(.4,0,.2,1),top 0.8s cubic-bezier(.4,0,.2,1),transform 0.15s;display:none}
+#cur.click{transform:translate(-50%,-50%) scale(0.55)}
+
+/* ── PROGRESS ── */
+#bar{position:fixed;top:0;left:0;height:4px;background:var(--blue);z-index:8889;width:0;transition:width 0.8s;pointer-events:none;display:none}
+#scn{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(0,59,111,0.9);color:#fff;font-size:12px;font-weight:500;padding:7px 20px;border-radius:20px;z-index:8889;pointer-events:none;white-space:nowrap;display:none}
+#rpl{position:fixed;top:14px;right:18px;background:var(--blue);color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:600;cursor:pointer;z-index:8889;font-family:inherit;display:none}
+
+/* ── NAV ── */
+.nav{background:var(--navy);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;flex-shrink:0}
+.nav-logo{display:flex;align-items:center;gap:8px;color:#fff;font-weight:600;font-size:16px}
+.nav-mark{width:26px;height:26px;background:var(--blue);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.nav-links{display:flex;gap:24px}
+.nav-link{color:rgba(255,255,255,0.7);font-size:13px}
+.nav-link.on{color:#fff;border-bottom:2px solid var(--blue);padding-bottom:2px}
+.nav-right{display:flex;align-items:center;gap:12px}
+.nav-name{color:rgba(255,255,255,0.8);font-size:13px}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600}
+
+/* ── SHELL ── */
+.shell{display:flex;flex:1;overflow:hidden}
+.side{width:210px;background:#fff;border-right:1px solid var(--gray-b);padding:14px 0;flex-shrink:0}
+.side-lbl{font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.06em;padding:8px 18px 4px}
+.side-item{display:flex;align-items:center;gap:8px;padding:8px 18px;font-size:13px;color:var(--gray-t)}
+.side-item.on{background:#e8f2fd;color:var(--blue);font-weight:500}
+.side-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.main{flex:1;overflow-y:auto;padding:26px 30px;background:var(--gray-l)}
+
+/* ── PAGE ── */
+.crumb{font-size:11px;color:#9ca3af;margin-bottom:5px}
+.crumb b{color:var(--blue)}
+.pg-title{font-size:21px;font-weight:600;letter-spacing:-.2px}
+.pg-sub{font-size:13px;color:var(--gray-t);margin-top:3px;margin-bottom:22px}
+
+/* ── CARDS ── */
+.card{background:#fff;border:1px solid var(--gray-b);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.card-head{padding:11px 18px;background:#f9fafb;border-bottom:1px solid var(--gray-b);display:flex;justify-content:space-between;align-items:center}
+.card-head-title{font-size:13px;font-weight:600}
+
+/* ── TEAM ROWS ── */
+.team-row{padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;gap:14px;transition:background .3s}
+.team-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+.team-name{font-size:13px;font-weight:500}
+.team-role{font-size:11px;color:var(--gray-t);margin-top:1px}
+.badge{font-size:11px;padding:2px 10px;border-radius:10px;font-weight:500;white-space:nowrap}
+.badge-green{background:var(--green-l);color:var(--green)}
+.badge-amber{background:var(--amber-l);color:var(--amber)}
+.badge-gray{background:#f3f4f6;color:#9ca3af}
+
+/* ── EMP CARD ── */
+.emp-card{background:#fff;border:1px solid var(--gray-b);border-radius:8px;padding:18px 22px;display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.emp-av{width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#0875e1,#003b6f);display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;font-weight:600;flex-shrink:0}
+.emp-name{font-size:16px;font-weight:600}
+.emp-meta{font-size:12px;color:var(--gray-t);margin-top:2px}
+.emp-tag{display:inline-flex;font-size:11px;padding:2px 8px;border-radius:8px;margin-top:5px;font-weight:500;background:#dbeafe;color:#1d4ed8}
+
+/* ── LOCKED FORM ── */
+.locked-wrap{position:relative;margin-bottom:14px}
+.locked-form{background:#fff;border:1px solid var(--gray-b);border-radius:8px;overflow:hidden;opacity:.38;pointer-events:none}
+.locked-form-head{padding:12px 18px;background:#f9fafb;border-bottom:1px solid var(--gray-b);font-size:13px;font-weight:600;color:var(--gray-t)}
+.locked-row{padding:11px 18px;border-bottom:1px solid #f3f4f6;display:flex;gap:10px}
+.locked-ph{height:13px;background:#e5e7eb;border-radius:3px;flex:1}
+.locked-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--gray-t);background:rgba(243,244,246,.85);border-radius:8px}
+
+/* ── LOCK BANNER ── */
+.lock-banner{background:#fff;border:1.5px solid var(--amber);border-radius:8px;padding:18px 22px;margin-bottom:16px;display:flex;gap:14px}
+.lock-icon{font-size:26px;flex-shrink:0;margin-top:2px}
+.lock-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.lock-desc{font-size:13px;color:var(--gray-t);line-height:1.55}
+.lock-btn{margin-top:10px;display:inline-block;padding:8px 16px;background:var(--blue);color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+
+/* ── CHECKLIST ── */
+.cl-head{background:var(--navy);padding:14px 22px}
+.cl-head-title{font-size:14px;font-weight:600;color:#fff}
+.cl-head-sub{font-size:11px;color:rgba(255,255,255,.6);margin-top:2px}
+.prog-row{padding:12px 22px;background:#e8f2fd;border-bottom:1px solid #bfdbfe;display:flex;align-items:center;gap:12px}
+.prog-lbl{font-size:11px;color:#1e40af;font-weight:500;white-space:nowrap}
+.prog-track{flex:1;height:7px;background:#bfdbfe;border-radius:4px;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px;background:#dc2626;transition:width .6s,background .6s;width:0}
+.prog-score{font-size:11px;font-weight:600;white-space:nowrap;min-width:58px;text-align:right;color:#dc2626;transition:color .4s}
+.risk-pill{font-size:10px;padding:2px 9px;border-radius:10px;font-weight:600;white-space:nowrap}
+.risk-h{background:var(--red-l);color:var(--red)}
+.risk-m{background:var(--amber-l);color:var(--amber)}
+.risk-l{background:var(--green-l);color:var(--green)}
+
+/* ── DOMAIN ── */
+.domain{border-bottom:1px solid #e5e7eb}
+.d-head{display:flex;align-items:center;gap:10px;padding:11px 22px;border-left:4px solid transparent}
+.d-letter{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.d-title{font-size:13px;font-weight:600;flex:1}
+.d-sub{font-size:10px;color:#9ca3af;margin-top:1px}
+.d-cnt{font-size:11px;color:#9ca3af}
+.d-body{padding:2px 22px 10px 58px}
+
+/* ── ITEMS ── */
+.item{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-bottom:1px solid #f3f4f6}
+.item:last-child{border-bottom:none}
+.cb{width:15px;height:15px;border:1.5px solid #9ca3af;border-radius:3px;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;transition:all .3s;background:#fff}
+.cb.done{background:var(--green);border-color:var(--green)}
+.cb.done::after{content:'✓';color:#fff;font-size:10px;font-weight:700}
+.cb.blocked{background:var(--red-l);border-color:var(--red)}
+.item-txt{font-size:12px;line-height:1.5;flex:1;color:#1f2937}
+.tag{font-size:9px;padding:1px 5px;border-radius:4px;font-weight:500;margin-left:4px;vertical-align:middle}
+.t-bias{background:#fee2e2;color:#991b1b}
+.t-equity{background:#ede9fe;color:#5b21b6}
+.t-trust{background:#d1fae5;color:#065f46}
+.t-ev{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
+
+/* ── EVIDENCE ── */
+.ev-box{margin:6px 0 3px;padding:10px 12px;background:#fffbf5;border:1px solid #fed7aa;border-left:3px solid #f97316;border-radius:0 5px 5px 0;display:none}
+.ev-box.open{display:block}
+.ev-lbl{font-size:10px;font-weight:600;color:#c2410c;margin-bottom:7px}
+.ev-field{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.ev-field:last-of-type{margin-bottom:4px}
+.ev-fl{font-size:10px;color:var(--gray-t);min-width:105px;flex-shrink:0}
+.ev-inp{flex:1;font-size:11px;border:1px solid var(--gray-b);border-radius:4px;padding:5px 7px;background:#fff;color:#1f2937;font-family:inherit;outline:none}
+.ev-inp.filled{background:#fff7ed;border-color:#fed7aa}
+.ev-sel{flex:1;font-size:11px;border:1px solid var(--gray-b);border-radius:4px;padding:5px 7px;background:#fff;font-family:inherit;outline:none}
+.ev-ok{font-size:10px;margin-top:4px;font-weight:500}
+.ev-ok.y{color:var(--green)}.ev-ok.n{color:var(--red)}
+
+/* ── SUBMIT ── */
+.submit-box{background:#fff;border:1px solid var(--gray-b);border-radius:8px;padding:18px 22px;margin-bottom:80px}
+.verdict{padding:10px 14px;border-radius:6px;margin-bottom:12px;font-size:12px}
+.v-h{background:var(--red-l);border:1px solid #fca5a5;color:#991b1b}
+.v-m{background:var(--amber-l);border:1px solid #fcd34d;color:#92400e}
+.v-l{background:var(--green-l);border:1px solid #86efac;color:#14532d}
+.v-title{font-weight:600;margin-bottom:2px}
+.sub-btn{padding:10px 24px;font-size:13px;font-weight:600;border:none;border-radius:6px;font-family:inherit;transition:all .3s}
+.sub-locked{background:#e5e7eb;color:#9ca3af;cursor:not-allowed}
+.sub-ready{background:var(--green);color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(22,163,74,.3)}
+.sub-hint{font-size:11px;color:#9ca3af;margin-top:7px}
+
+/* ── SUCCESS ── */
+.suc-card{background:#fff;border:1px solid var(--gray-b);border-radius:12px;padding:44px 40px;max-width:500px;width:100%;text-align:center;margin:auto}
+.suc-icon{width:68px;height:68px;border-radius:50%;background:var(--green-l);display:flex;align-items:center;justify-content:center;margin:0 auto 22px;font-size:30px}
+.suc-title{font-size:21px;font-weight:700;margin-bottom:7px}
+.suc-sub{font-size:14px;color:var(--gray-t);line-height:1.6;margin-bottom:24px}
+.suc-meta{background:#f9fafb;border:1px solid var(--gray-b);border-radius:8px;padding:14px 18px;text-align:left;margin-bottom:22px}
+.suc-row{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid #f3f4f6}
+.suc-row:last-child{border-bottom:none}
+.suc-val{font-weight:500}.suc-val.g{color:var(--green)}
+
+/* ── EVAL FORM ── */
+.ev-form{background:#fff;border:2px solid var(--green);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.ev-form-head{padding:12px 18px;background:var(--green-l);border-bottom:1px solid #86efac;font-size:13px;font-weight:600;color:#14532d}
+.ev-form-body{padding:18px 22px}
+.ef-field{margin-bottom:14px}
+.ef-label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px}
+.ef-sel,.ef-ta{width:100%;padding:8px 11px;border:1px solid var(--gray-b);border-radius:6px;font-size:12px;font-family:inherit;color:#1f2937;outline:none}
+.ef-ta{height:65px;resize:none}
+.ef-actions{display:flex;gap:9px;margin-top:18px}
+.ef-sub{padding:9px 22px;background:var(--blue);color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.ef-draft{padding:9px 18px;border:1px solid var(--gray-b);background:#fff;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;color:#374151}
+
+/* ── SCREENS ── */
+.screen{display:none;flex-direction:column;height:100vh}
+.screen.on{display:flex}
+#s1{background:#f0f4f8;align-items:center;justify-content:center}
+#s6{background:var(--gray-l);align-items:center;justify-content:center}
+
+/* ── LOGIN ── */
+.login-card{width:400px;padding:44px 40px;background:#fff;border:1px solid var(--gray-b);border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.07)}
+.login-logo{display:flex;align-items:center;gap:9px;margin-bottom:28px}
+.login-mark{width:34px;height:34px;background:var(--blue);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px}
+.login-txt{font-size:20px;font-weight:600;color:var(--navy)}
+.login-title{font-size:18px;font-weight:600;margin-bottom:5px}
+.login-sub{font-size:13px;color:var(--gray-t);margin-bottom:24px}
+.f-grp{margin-bottom:14px}
+.f-lbl{font-size:12px;font-weight:500;margin-bottom:4px;display:block}
+.f-inp{width:100%;padding:9px 11px;border:1px solid var(--gray-b);border-radius:6px;font-size:13px;font-family:inherit;background:#f9fafb;outline:none;transition:border-color .3s}
+.f-inp.focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(8,117,225,.1)}
+.sign-btn{width:100%;padding:10px;background:var(--blue);color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:6px;transition:background .2s}
+.sign-btn.press{background:#0660c0;transform:scale(.98)}
+.login-foot{margin-top:18px;text-align:center;font-size:11px;color:#9ca3af}
+
+/* ── TOAST ── */
+.toast-el{position:fixed;top:58px;right:18px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:7px;font-size:12px;font-weight:500;z-index:9000;transform:translateY(-20px);opacity:0;transition:all .35s;max-width:300px;line-height:1.4}
+.toast-el.show{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<!-- OVERLAY -->
+<div id="ov">
+  <h1>HPREC — Workday Demo</h1>
+  <p>Rita Okonkwo completes the Hybrid Performance Review Equity Checklist for Ervin Kamara before accessing his performance evaluation in Workday.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+    <button id="startBtn" onclick="startDemo(true)" style="padding:14px 32px;background:#0875e1;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit">▶  Play with Voice</button>
+    <button onclick="startDemo(false)" style="padding:14px 32px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit">▶  Play Silent</button>
+  </div>
+  <small>Paced for live presentation · approximately 5 minutes</small>
+</div>
+
+<!-- CURSOR + UI -->
+<div id="cur"></div>
+<div id="bar"></div>
+<div id="scn"></div>
+<button id="rpl" onclick="location.reload()">↺ Replay</button>
+<div class="toast-el" id="tst"></div>
+
+<!-- S1 LOGIN -->
+<div class="screen on" id="s1">
+  <div class="login-card">
+    <div class="login-logo"><div class="login-mark">W</div><div class="login-txt">Workday</div></div>
+    <div class="login-title">Sign in to Workday</div>
+    <div class="login-sub">TechCorp Inc. · Human Capital Management</div>
+    <div class="f-grp"><label class="f-lbl">Username</label><input class="f-inp" id="lu" readonly></div>
+    <div class="f-grp"><label class="f-lbl">Password</label><input class="f-inp" id="lp" type="password" readonly></div>
+    <button class="sign-btn" id="lb">Sign In</button>
+    <div class="login-foot">TechCorp Inc. · © 2026 Workday, Inc.</div>
+  </div>
+</div>
+
+<!-- S2 DASHBOARD -->
+<div class="screen" id="s2">
+  <div class="nav">
+    <div class="nav-logo"><div class="nav-mark">W</div>Workday</div>
+    <div class="nav-links"><span class="nav-link">Home</span><span class="nav-link on">My Team</span><span class="nav-link">Reports</span></div>
+    <div class="nav-right"><span class="nav-name">Rita Okonkwo</span><div class="avatar">RO</div></div>
+  </div>
+  <div class="shell">
+    <div class="side">
+      <div class="side-lbl">Performance</div>
+      <div class="side-item on"><div class="side-dot"></div>My Team Reviews</div>
+      <div class="side-item"><div class="side-dot"></div>Review Cycles</div>
+      <div class="side-item"><div class="side-dot"></div>Goal Management</div>
+    </div>
+    <div class="main">
+      <div class="crumb">Performance › <b>My Team Reviews</b></div>
+      <div class="pg-title">My Team Reviews</div>
+      <div class="pg-sub">Mid-Year Review Cycle · Jan – Jun 2026 · 1 pending</div>
+      <div class="card">
+        <div class="card-head"><span class="card-head-title">Direct Reports</span><span style="font-size:11px;color:#9ca3af">3 employees</span></div>
+        <div class="team-row">
+          <div class="team-av" style="background:#e0e7ff;color:#3730a3">SC</div>
+          <div style="flex:1"><div class="team-name">Sarah Chen</div><div class="team-role">Senior Engineer · On-site</div></div>
+          <span class="badge badge-green">✓ Submitted</span>
+        </div>
+        <div class="team-row" id="erow">
+          <div class="team-av" style="background:linear-gradient(135deg,#0875e1,#003b6f);color:#fff">EK</div>
+          <div style="flex:1"><div class="team-name">Ervin Kamara</div><div class="team-role">Software Engineer · Hybrid (Remote 3d/week)</div></div>
+          <div style="text-align:right"><span class="badge badge-amber">⏳ HPREC Required</span><div style="font-size:10px;color:#9ca3af;margin-top:2px">Due Jun 30</div></div>
+        </div>
+        <div class="team-row" style="opacity:.45">
+          <div class="team-av" style="background:#fce7f3;color:#9d174d">YM</div>
+          <div style="flex:1"><div class="team-name">Yasmine Musa</div><div class="team-role">Product Manager · Hybrid</div></div>
+          <span class="badge badge-gray">Not Started</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S3 REVIEW LOCKED -->
+<div class="screen" id="s3">
+  <div class="nav">
+    <div class="nav-logo"><div class="nav-mark">W</div>Workday</div>
+    <div class="nav-links"><span class="nav-link on">My Team</span></div>
+    <div class="nav-right"><span class="nav-name">Rita Okonkwo</span><div class="avatar">RO</div></div>
+  </div>
+  <div class="shell">
+    <div class="side"><div class="side-lbl">Performance</div><div class="side-item on"><div class="side-dot"></div>My Team Reviews</div></div>
+    <div class="main">
+      <div class="crumb"><b>My Team Reviews</b> › Ervin Kamara</div>
+      <div class="pg-title">Performance Review — Ervin Kamara</div>
+      <div class="pg-sub">Mid-Year Review · Jan – Jun 2026</div>
+      <div class="emp-card">
+        <div class="emp-av">EK</div>
+        <div><div class="emp-name">Ervin Kamara</div><div class="emp-meta">Software Engineer · TechCorp Inc.</div><div class="emp-tag">🏠 Hybrid — Remote 3 days/week</div></div>
+        <div style="margin-left:auto;text-align:right"><div style="font-size:10px;color:#9ca3af;margin-bottom:3px">Review status</div><div style="font-size:12px;font-weight:500;color:var(--amber)">⚠️ HPREC Required</div></div>
+      </div>
+      <div class="locked-wrap">
+        <div class="locked-form">
+          <div class="locked-form-head">📋 Performance Evaluation Form</div>
+          <div class="locked-row"><div style="font-size:11px;color:#9ca3af;min-width:140px">Overall Rating</div><div class="locked-ph"></div></div>
+          <div class="locked-row"><div style="font-size:11px;color:#9ca3af;min-width:140px">Key Achievements</div><div class="locked-ph" style="height:24px"></div></div>
+          <div class="locked-row"><div style="font-size:11px;color:#9ca3af;min-width:140px">Promotion</div><div class="locked-ph"></div></div>
+        </div>
+        <div class="locked-overlay">🔒  Complete HPREC checklist to unlock this form</div>
+      </div>
+      <div class="lock-banner">
+        <div class="lock-icon">🔒</div>
+        <div>
+          <div class="lock-title">Evaluation form is locked</div>
+          <div class="lock-desc">Ervin works in a hybrid arrangement. Before you can access the evaluation form, you must complete the <strong>Hybrid Performance Review Equity Checklist (HPREC)</strong>. This ensures your rating is grounded in documented work evidence — not physical visibility.</div>
+          <button class="lock-btn" id="startCL">Start Equity Checklist →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S4 CHECKLIST -->
+<div class="screen" id="s4">
+  <div class="nav">
+    <div class="nav-logo"><div class="nav-mark">W</div>Workday</div>
+    <div class="nav-links"><span class="nav-link on">My Team</span></div>
+    <div class="nav-right"><span class="nav-name">Rita Okonkwo</span><div class="avatar">RO</div></div>
+  </div>
+  <div class="shell">
+    <div class="side"><div class="side-lbl">Performance</div><div class="side-item on"><div class="side-dot"></div>My Team Reviews</div></div>
+    <div class="main" id="clScroll">
+      <div class="crumb"><b>My Team Reviews</b> › Ervin Kamara › HPREC</div>
+      <div class="pg-title">Hybrid Performance Review Equity Checklist</div>
+      <div class="pg-sub">Step 1 of 2 · Complete all items before evaluation form unlocks · Ervin Kamara</div>
+
+      <div class="card">
+        <div class="cl-head"><div class="cl-head-title">HPREC — Mandatory Pre-Evaluation Gate</div><div class="cl-head-sub">All 20 items required · ✦ evidence fields must be completed to count toward score</div></div>
+        <div class="prog-row">
+          <span class="prog-lbl" id="pLbl">0 of 20 confirmed</span>
+          <div class="prog-track"><div class="prog-fill" id="pFill"></div></div>
+          <span class="prog-score" id="pScore">Score: 0/8</span>
+          <span class="risk-pill risk-h" id="pRisk">High risk</span>
+        </div>
+
+        <!-- DOMAIN A -->
+        <div class="domain">
+          <div class="d-head" style="border-left-color:#16a34a"><div class="d-letter" style="background:#dcfce7;color:#14532d">A</div><div><div class="d-title">Is my rating based on real work?</div><div class="d-sub">Confirm rating comes from documented outputs, not memory</div></div><span class="d-cnt" id="cA">0/4</span></div>
+          <div class="d-body">
+            <div class="item"><div class="cb" id="cb-A1"></div><div class="item-txt">I can name at least three specific pieces of work Ervin completed this period.<span class="tag t-bias">bias check</span><span class="tag t-ev">✦ evidence</span>
+              <div class="ev-box" id="ev-A1"><div class="ev-lbl">✦ Record the work outputs</div>
+                <div class="ev-field"><span class="ev-fl">Work output 1</span><input class="ev-inp" id="f-A1-1" placeholder="e.g. Q2 API refactor — Jira ENG-4521"></div>
+                <div class="ev-field"><span class="ev-fl">Work output 2</span><input class="ev-inp" id="f-A1-2" placeholder="e.g. Auth module — GitHub PR #892"></div>
+                <div class="ev-field"><span class="ev-fl">Work output 3</span><input class="ev-inp" id="f-A1-3" placeholder="e.g. Sprint 14 docs — Confluence"></div>
+                <div class="ev-field"><span class="ev-fl">Recorded in</span><select class="ev-sel" id="f-A1-s"><option value="">Select...</option><option>Jira</option><option>GitHub</option><option>Confluence</option><option>OKR system</option><option>Other</option></select></div>
+                <div class="ev-ok n" id="ok-A1">✗ Complete all fields to validate</div>
+              </div>
+            </div></div>
+            <div class="item"><div class="cb" id="cb-A2"></div><div class="item-txt">I reviewed Ervin's actual task records or project files — not just what came to mind from meetings.<span class="tag t-equity">equity</span><span class="tag t-ev">✦ evidence</span>
+              <div class="ev-box" id="ev-A2"><div class="ev-lbl">✦ Confirm what you reviewed</div>
+                <div class="ev-field"><span class="ev-fl">What I reviewed</span><input class="ev-inp" id="f-A2-1" placeholder="e.g. GitHub commits, Jira sprint board"></div>
+                <div class="ev-field"><span class="ev-fl">Found in</span><select class="ev-sel" id="f-A2-s"><option value="">Select...</option><option>GitHub</option><option>Jira</option><option>Confluence</option><option>Notion</option><option>Other</option></select></div>
+                <div class="ev-ok n" id="ok-A2">✗ Complete all fields to validate</div>
+              </div>
+            </div></div>
+            <div class="item"><div class="cb" id="cb-A3"></div><div class="item-txt">I have not used how quickly Ervin replies to messages as a measure of how hard he works.<span class="tag t-trust">trust</span></div></div>
+            <div class="item"><div class="cb" id="cb-A4"></div><div class="item-txt">I have not let uncertainty about Ervin's remote effort influence my rating when his work record says otherwise.<span class="tag t-bias">bias check</span></div></div>
+          </div>
+        </div>
+
+        <!-- DOMAIN B -->
+        <div class="domain">
+          <div class="d-head" style="border-left-color:#4f46e5"><div class="d-letter" style="background:#ede9fe;color:#3730a3">B</div><div><div class="d-title">Am I rating work or office presence?</div><div class="d-sub">Check that attendance has not shaped this rating</div></div><span class="d-cnt" id="cB">0/4</span></div>
+          <div class="d-body">
+            <div class="item"><div class="cb" id="cb-B1"></div><div class="item-txt">How often I saw Ervin in the office has not influenced the rating I am giving him.<span class="tag t-bias">bias check</span></div></div>
+            <div class="item"><div class="cb" id="cb-B2"></div><div class="item-txt">Two employees with the same results would receive the same rating — regardless of where they work.<span class="tag t-equity">equity</span></div></div>
+            <div class="item"><div class="cb" id="cb-B3"></div><div class="item-txt">I have not labelled Ervin as "disengaged" or "hard to reach" without a specific example.<span class="tag t-bias">bias check</span></div></div>
+            <div class="item"><div class="cb" id="cb-B4"></div><div class="item-txt">I gathered input from at least one colleague who worked directly with Ervin.<span class="tag t-equity">equity</span><span class="tag t-ev">✦ evidence</span>
+              <div class="ev-box" id="ev-B4"><div class="ev-lbl">✦ Record the colleague input</div>
+                <div class="ev-field"><span class="ev-fl">Who I spoke to</span><input class="ev-inp" id="f-B4-1" placeholder="e.g. James Osei, Backend Lead"></div>
+                <div class="ev-field"><span class="ev-fl">How</span><select class="ev-sel" id="f-B4-s"><option value="">Select...</option><option>360 survey</option><option>Direct conversation</option><option>Peer review form</option><option>Email</option></select></div>
+                <div class="ev-ok n" id="ok-B4">✗ Complete all fields to validate</div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+
+        <!-- DOMAIN C -->
+        <div class="domain">
+          <div class="d-head" style="border-left-color:#ea580c"><div class="d-letter" style="background:#ffedd5;color:#9a3412">C</div><div><div class="d-title">Have I checked my own assumptions?</div><div class="d-sub">Pause and reflect on what shaped your impression</div></div><span class="d-cnt" id="cC">0/4</span></div>
+          <div class="d-body">
+            <div class="item"><div class="cb" id="cb-C1"></div><div class="item-txt">I asked myself — would this rating change if Ervin had been in the office every day?<span class="tag t-bias">bias check</span></div></div>
+            <div class="item"><div class="cb" id="cb-C2"></div><div class="item-txt">I recognise that not seeing Ervin daily can make his effort feel invisible — and I have not let that drive this rating.<span class="tag t-trust">trust</span></div></div>
+            <div class="item"><div class="cb" id="cb-C3"></div><div class="item-txt">I have not assumed that Ervin's independent work style means he is unmotivated.<span class="tag t-bias">bias check</span></div></div>
+            <div class="item"><div class="cb" id="cb-C4"></div><div class="item-txt">I have ensured Ervin's remote arrangement has not lowered my view of his commitment.<span class="tag t-equity">equity</span></div></div>
+          </div>
+        </div>
+
+        <!-- DOMAIN D -->
+        <div class="domain">
+          <div class="d-head" style="border-left-color:#0875e1"><div class="d-letter" style="background:#dbeafe;color:#1e40af">D</div><div><div class="d-title">Did Ervin get a fair opportunity to perform?</div><div class="d-sub">Confirm equal access to meaningful work and visibility</div></div><span class="d-cnt" id="cD">0/4</span></div>
+          <div class="d-body">
+            <div class="item"><div class="cb" id="cb-D1"></div><div class="item-txt">Ervin was given at least one important or high-profile assignment this period.<span class="tag t-equity">equity</span><span class="tag t-ev">✦ evidence</span>
+              <div class="ev-box" id="ev-D1"><div class="ev-lbl">✦ Record the assignment</div>
+                <div class="ev-field"><span class="ev-fl">The assignment</span><input class="ev-inp" id="f-D1-1" placeholder="e.g. Led Q2 microservices architecture review"></div>
+                <div class="ev-field"><span class="ev-fl">Recorded in</span><select class="ev-sel" id="f-D1-s"><option value="">Select...</option><option>Jira</option><option>OKR system</option><option>Project tracker</option><option>Email</option><option>Other</option></select></div>
+                <div class="ev-ok n" id="ok-D1">✗ Complete all fields to validate</div>
+              </div>
+            </div></div>
+            <div class="item"><div class="cb" id="cb-D2"></div><div class="item-txt">Ervin had the same access to senior leadership and mentoring as his office-based peers.<span class="tag t-trust">trust</span></div></div>
+            <div class="item"><div class="cb" id="cb-D3"></div><div class="item-txt">Ervin's individual contribution to team work is clearly identified — not merged into group credit.<span class="tag t-bias">bias check</span><span class="tag t-ev">✦ evidence</span>
+              <div class="ev-box" id="ev-D3"><div class="ev-lbl">✦ Name his specific contribution</div>
+                <div class="ev-field"><span class="ev-fl">His contribution</span><input class="ev-inp" id="f-D3-1" placeholder="e.g. Sole owner of backend optimisation — 40% latency reduction"></div>
+                <div class="ev-ok n" id="ok-D3">✗ Complete field to validate</div>
+              </div>
+            </div></div>
+            <div class="item"><div class="cb" id="cb-D4"></div><div class="item-txt">Ervin's key contributions are recorded in a formal system — not only held in my memory.<span class="tag t-equity">equity</span></div></div>
+          </div>
+        </div>
+
+        <!-- DOMAIN E -->
+        <div class="domain" style="border-bottom:none">
+          <div class="d-head" style="border-left-color:#059669"><div class="d-letter" style="background:#d1fae5;color:#065f46">E</div><div><div class="d-title">Can I stand behind this rating?</div><div class="d-sub">Final confirmation before evaluation form unlocks</div></div><span class="d-cnt" id="cE">0/4</span></div>
+          <div class="d-body">
+            <div class="item"><div class="cb" id="cb-E1"></div><div class="item-txt">My rating is based on reviewing Ervin's actual completed work — not on how visible he felt this year.<span class="tag t-equity">equity</span></div></div>
+            <div class="item"><div class="cb" id="cb-E2"></div><div class="item-txt">If I am rating Ervin below expectations, I have at least two specific examples.<span class="tag t-bias">bias check</span><span class="tag t-ev">✦ evidence</span>
+              <div class="ev-box" id="ev-E2"><div class="ev-lbl">✦ Record examples (N/A if meets or exceeds expectations)</div>
+                <div class="ev-field"><span class="ev-fl">Example 1</span><input class="ev-inp" id="f-E2-1" placeholder="Specific instance or N/A"></div>
+                <div class="ev-field"><span class="ev-fl">Example 2</span><input class="ev-inp" id="f-E2-2" placeholder="Specific instance or N/A"></div>
+                <div class="ev-ok n" id="ok-E2">✗ Complete both fields to validate</div>
+              </div>
+            </div></div>
+            <div class="item"><div class="cb" id="cb-E3"></div><div class="item-txt">If Ervin is being considered for promotion, that decision is based on results — not office attendance.<span class="tag t-equity">equity</span></div></div>
+            <div class="item"><div class="cb" id="cb-E4"></div><div class="item-txt">I could sit down with Ervin today and explain exactly why I gave him this rating using specific examples.<span class="tag t-trust">trust</span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBMIT -->
+      <div class="submit-box">
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px">📋 Submission gate</div>
+        <div class="verdict v-h" id="vBox"><div class="v-title" id="vTitle">🔴 High bias risk — checklist incomplete</div><div id="vDesc">Complete all 20 items and evidence fields to unlock the evaluation form.</div></div>
+        <button class="sub-btn sub-locked" id="subBtn">🔒 Evaluation form locked</button>
+        <div class="sub-hint" id="subHint">Complete all items with required evidence to unlock</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S5 SUCCESS -->
+<div class="screen" id="s5">
+  <div class="nav"><div class="nav-logo"><div class="nav-mark">W</div>Workday</div><div class="nav-right"><span class="nav-name">Rita Okonkwo</span><div class="avatar">RO</div></div></div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:32px;background:var(--gray-l)">
+    <div class="suc-card">
+      <div class="suc-icon">✅</div>
+      <div class="suc-title">Evaluation form unlocked</div>
+      <div class="suc-sub">The HPREC checklist is complete and saved to Ervin's review record. You can now complete the performance evaluation.</div>
+      <div class="suc-meta">
+        <div class="suc-row"><span style="color:var(--gray-t)">Employee</span><span class="suc-val">Ervin Kamara</span></div>
+        <div class="suc-row"><span style="color:var(--gray-t)">HPREC status</span><span class="suc-val g">✓ Completed</span></div>
+        <div class="suc-row"><span style="color:var(--gray-t)">Evidence score</span><span class="suc-val g">8/8 — Low bias risk</span></div>
+        <div class="suc-row"><span style="color:var(--gray-t)">Saved to audit trail</span><span class="suc-val g">✓ HR record updated</span></div>
+        <div class="suc-row"><span style="color:var(--gray-t)">Completed by</span><span class="suc-val">Rita Okonkwo · <span id="ts"></span></span></div>
+      </div>
+      <button class="sign-btn" id="openEval">Open Evaluation Form →</button>
+    </div>
+  </div>
+</div>
+
+<!-- S6 EVAL FORM -->
+<div class="screen" id="s6">
+  <div class="nav"><div class="nav-logo"><div class="nav-mark">W</div>Workday</div><div class="nav-links"><span class="nav-link on">My Team</span></div><div class="nav-right"><span class="nav-name">Rita Okonkwo</span><div class="avatar">RO</div></div></div>
+  <div class="shell">
+    <div class="side"><div class="side-lbl">Performance</div><div class="side-item on"><div class="side-dot"></div>My Team Reviews</div></div>
+    <div class="main">
+      <div class="crumb"><b>My Team Reviews</b> › Ervin Kamara › Evaluation</div>
+      <div class="pg-title">Performance Evaluation — Ervin Kamara</div>
+      <div class="pg-sub">Mid-Year Review · Jan – Jun 2026 · HPREC ✓ Completed</div>
+      <div class="ev-form">
+        <div class="ev-form-head">✅ Performance Evaluation Form — Unlocked</div>
+        <div class="ev-form-body">
+          <div style="background:var(--green-l);border:1px solid #86efac;border-radius:6px;padding:9px 13px;margin-bottom:18px;font-size:12px;color:#14532d"><strong>HPREC completed successfully.</strong> Your checklist responses have been saved to the HR audit trail.</div>
+          <div class="ef-field"><label class="ef-label">Overall Performance Rating</label><select class="ef-sel"><option selected>Meets Expectations</option><option>Exceeds Expectations</option><option>Below Expectations</option></select></div>
+          <div class="ef-field"><label class="ef-label">Key Achievements This Period</label><textarea class="ef-ta">Delivered Q2 API refactor ahead of schedule. Led microservices architecture review. Reduced backend latency by 40%.</textarea></div>
+          <div class="ef-field"><label class="ef-label">Areas for Development</label><textarea class="ef-ta" style="height:50px">Could improve proactive communication with cross-functional stakeholders on long-cycle projects.</textarea></div>
+          <div class="ef-field"><label class="ef-label">Promotion Recommendation</label><select class="ef-sel"><option selected>Recommend for promotion consideration</option><option>Continue in current role</option></select></div>
+          <div class="ef-actions">
+            <button class="ef-sub" id="finalSub">Submit Evaluation</button>
+            <button class="ef-draft">Save Draft</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────────────
+const EV_KEYS = ['A1','A2','B4','D1','D3','E2'];
+const ALL_KEYS = ['A1','A2','A3','A4','B1','B2','B3','B4','C1','C2','C3','C4','D1','D2','D3','D4','E1','E2','E3','E4'];
+const DOMAINS  = {A:['A1','A2','A3','A4'],B:['B1','B2','B3','B4'],C:['C1','C2','C3','C4'],D:['D1','D2','D3','D4'],E:['E1','E2','E3','E4']};
+const EV_FIELDS = {
+  A1:['f-A1-1','f-A1-2','f-A1-3','f-A1-s'],
+  A2:['f-A2-1','f-A2-s'],
+  B4:['f-B4-1','f-B4-s'],
+  D1:['f-D1-1','f-D1-s'],
+  D3:['f-D3-1'],
+  E2:['f-E2-1','f-E2-2'],
+};
+const ticked={}, evOk={};
+ALL_KEYS.forEach(k=>ticked[k]=false);
+EV_KEYS.forEach(k=>evOk[k]=false);
+
+// ── SCREEN ───────────────────────────────────────────────────────────
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────
+function toast(msg){
+  const t=document.getElementById('tst');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// ── TICK ─────────────────────────────────────────────────────────────
+function tickSimple(k){
+  ticked[k]=true;
+  document.getElementById('cb-'+k).className='cb done';
+  updateProgress();
+}
+
+function tickEv(k){
+  ticked[k]=true;
+  const ev=document.getElementById('ev-'+k);
+  if(ev) ev.classList.add('open');
+  const cb=document.getElementById('cb-'+k);
+  cb.className = evOk[k] ? 'cb done' : 'cb blocked';
+  updateProgress();
+}
+
+function validateEv(k){
+  const fields=EV_FIELDS[k]||[];
+  const ok=fields.every(fid=>{
+    const el=document.getElementById(fid);
+    return el && el.value.trim().length>2;
+  });
+  evOk[k]=ok;
+  const okEl=document.getElementById('ok-'+k);
+  if(okEl){ okEl.className='ev-ok '+(ok?'y':'n'); okEl.textContent=ok?'✓ Evidence validated — counts toward score':'✗ Complete all fields to validate'; }
+  const cb=document.getElementById('cb-'+k);
+  if(ticked[k]) cb.className=ok?'cb done':'cb blocked';
+  updateProgress();
+}
+
+// ── PROGRESS ─────────────────────────────────────────────────────────
+function updateProgress(){
+  const s=EV_KEYS.filter(k=>ticked[k]&&evOk[k]).length;
+  const c=ALL_KEYS.filter(k=>EV_KEYS.includes(k)?ticked[k]&&evOk[k]:ticked[k]).length;
+  const pct=Math.round(c/20*100);
+  Object.entries(DOMAINS).forEach(([d,items])=>{
+    const done=items.filter(k=>EV_KEYS.includes(k)?ticked[k]&&evOk[k]:ticked[k]).length;
+    const el=document.getElementById('c'+d); if(el) el.textContent=done+'/4';
+  });
+  document.getElementById('pLbl').textContent=c+' of 20 confirmed';
+  document.getElementById('pFill').style.width=pct+'%';
+  const sc=document.getElementById('pScore'), rk=document.getElementById('pRisk');
+  const vb=document.getElementById('vBox'), vt=document.getElementById('vTitle'), vd=document.getElementById('vDesc');
+  const sb=document.getElementById('subBtn'), sh=document.getElementById('subHint');
+  if(s>=7&&c>=18){
+    document.getElementById('pFill').style.background='#16a34a';
+    sc.style.color='#16a34a'; sc.textContent='Score: '+s+'/8';
+    rk.className='risk-pill risk-l'; rk.textContent='Low risk ✓';
+    vb.className='verdict v-l'; vt.textContent='✅ Low bias risk — evaluation form unlocked'; vd.textContent='Your checklist is complete. Click below to open the evaluation form.';
+    sb.className='sub-btn sub-ready'; sb.textContent='🔓 Open Evaluation Form';
+    sh.textContent='All evidence provided — click to proceed';
+  } else if(s>=4||c>=10){
+    document.getElementById('pFill').style.background='#d97706';
+    sc.style.color='#d97706'; sc.textContent='Score: '+s+'/8';
+    rk.className='risk-pill risk-m'; rk.textContent='Moderate risk';
+    vb.className='verdict v-m'; vt.textContent='⚠️ Moderate bias risk — incomplete items remain'; vd.textContent='Complete remaining evidence fields to unlock.';
+    sb.className='sub-btn sub-locked'; sb.textContent='🔒 Evaluation form locked';
+    sh.textContent=(7-s)+' more evidence fields needed';
+  } else {
+    document.getElementById('pFill').style.background='#dc2626';
+    sc.style.color='#dc2626'; sc.textContent='Score: '+s+'/8';
+    rk.className='risk-pill risk-h'; rk.textContent='High risk';
+  }
+}
+
+// ── VOICE ENGINE ─────────────────────────────────────────────────────
+// Continuous queue — sentences play one after another without interruption
+let VON=false, VPICK=null, _vQueue=[], _vRunning=false, _ping;
+
+function loadVoice(){
+  return new Promise(res=>{
+    function pick(list){
+      VPICK=list.find(v=>/samantha|karen|daniel|moira|tessa|zira/i.test(v.name))
+           ||list.find(v=>v.lang.startsWith('en')&&v.localService)
+           ||list.find(v=>v.lang.startsWith('en'))
+           ||list[0];
+      res();
+    }
+    const v=window.speechSynthesis.getVoices();
+    if(v&&v.length){pick(v);return;}
+    window.speechSynthesis.onvoiceschanged=()=>pick(window.speechSynthesis.getVoices());
+    setTimeout(res,3000);
+  });
+}
+
+function startPing(){ _ping=setInterval(()=>{ if(window.speechSynthesis.speaking){window.speechSynthesis.pause();window.speechSynthesis.resume();} },9000); }
+function stopPing(){ clearInterval(_ping); }
+
+function _runQueue(){
+  if(_vRunning||!_vQueue.length) return;
+  _vRunning=true;
+  const txt=_vQueue.shift();
+  const u=new SpeechSynthesisUtterance(txt);
+  u.rate=0.9; u.pitch=1.04; u.volume=1;
+  if(VPICK) u.voice=VPICK;
+  const max=txt.length*90+3000, start=Date.now();
+  const poll=setInterval(()=>{
+    if(!window.speechSynthesis.speaking||Date.now()-start>max){
+      clearInterval(poll); _vRunning=false; _runQueue();
+    }
+  },100);
+  window.speechSynthesis.speak(u);
+}
+
+// queue a sentence — fires immediately in sequence, never interrupts itself
+function say(txt){
+  if(!VON) return;
+  const parts=(txt.match(/[^.!?]+[.!?]*/g)||[txt]).map(s=>s.trim()).filter(Boolean);
+  parts.forEach(p=>_vQueue.push(p));
+  _runQueue();
+}
+
+// wait until the voice queue is fully empty and speech has stopped
+function voiceDone(){
+  if(!VON) return Promise.resolve();
+  return new Promise(res=>{
+    const check=setInterval(()=>{
+      if(!_vRunning && !_vQueue.length && !window.speechSynthesis.speaking){
+        clearInterval(check); res();
+      }
+    },80);
+    // safety — never wait more than 15s
+    setTimeout(()=>{ clearInterval(check); res(); }, 15000);
+  });
+}
+
+// ── AUTOMATION ───────────────────────────────────────────────────────
+const W  = ms => new Promise(r=>setTimeout(r,ms));
+const CUR = document.getElementById('cur');
+const BAR = document.getElementById('bar');
+const SCN = document.getElementById('scn');
+
+const P = { short:1000, med:1500, long:2000, scene:1200, type:42 };
+
+function setScene(n,lbl){
+  BAR.style.width=(n/7*100)+'%';
+  SCN.textContent='Scene '+n+' of 7  —  '+lbl;
+}
+
+function moveCur(x,y){
+  return new Promise(res=>{
+    CUR.style.left=x+'px'; CUR.style.top=y+'px';
+    setTimeout(res,950);
+  });
+}
+
+async function clickCur(){
+  CUR.classList.add('click'); await W(270);
+  CUR.classList.remove('click'); await W(180);
+}
+
+function getPos(id){
+  const el=document.getElementById(id);
+  if(!el) return null;
+  const r=el.getBoundingClientRect();
+  if(r.width===0) return null;
+  return {x:r.left+r.width/2, y:r.top+r.height/2};
+}
+
+async function scrollTo(id){
+  const el=document.getElementById(id); if(!el)return;
+  const sc=document.getElementById('clScroll'); if(!sc)return;
+  const off=el.getBoundingClientRect().top-sc.getBoundingClientRect().top-160;
+  sc.scrollBy({top:off,behavior:'smooth'});
+  await W(1000);
+}
+
+async function typeVal(id,txt){
+  const el=document.getElementById(id); if(!el)return;
+  const p=getPos(id); if(p) await moveCur(p.x,p.y);
+  await W(400);
+  el.value='';
+  for(const c of txt){ el.value+=c; el.dispatchEvent(new Event('input',{bubbles:true})); await W(P.type); }
+  el.classList.add('filled');
+}
+
+function setVal(id,val){
+  const el=document.getElementById(id); if(!el)return;
+  el.value=val; el.dispatchEvent(new Event('change',{bubbles:true}));
+}
+
+async function doTickSimple(k){
+  await scrollTo('cb-'+k);
+  const p=getPos('cb-'+k); if(p){ await moveCur(p.x,p.y); await W(P.short); await clickCur(); }
+  tickSimple(k); await W(P.long);
+}
+
+async function doTickEv(k, fields){
+  await scrollTo('cb-'+k);
+  const p=getPos('cb-'+k); if(p){ await moveCur(p.x,p.y); await W(P.short); await clickCur(); }
+  tickEv(k); await W(P.short);
+  for(const [fid,val,isSel] of fields){
+    await scrollTo(fid);
+    if(isSel){ const pp=getPos(fid); if(pp) await moveCur(pp.x,pp.y); await W(P.short); setVal(fid,val); }
+    else { await typeVal(fid,val); }
+    validateEv(k); await W(P.med);
+  }
+  await W(P.long);
+}
+
+// ── MAIN ─────────────────────────────────────────────────────────────
+async function runDemo(){
+
+  /* S1 LOGIN */
+  setScene(1,'Rita logs into Workday');
+  say("Welcome to the HPREC demo. Rita Okonkwo, a people manager at TechCorp, is logging into Workday to review Ervin Kamara, one of her hybrid employees.");
+  await voiceDone(); await W(400);
+
+  let p=getPos('lu');
+  await moveCur(p.x,p.y); await clickCur();
+  document.getElementById('lu').classList.add('focus');
+  say("She types her username.");
+  for(const c of 'rita.okonkwo@techcorp.com'){ document.getElementById('lu').value+=c; await W(42); }
+  document.getElementById('lu').classList.remove('focus');
+  await voiceDone(); await W(300);
+
+  p=getPos('lp');
+  await moveCur(p.x,p.y); await clickCur();
+  document.getElementById('lp').classList.add('focus');
+  say("Then her password.");
+  for(let i=0;i<10;i++){ document.getElementById('lp').value+='•'; await W(85); }
+  document.getElementById('lp').classList.remove('focus');
+  await voiceDone(); await W(300);
+
+  p=getPos('lb');
+  await moveCur(p.x,p.y); await W(300);
+  say("She clicks Sign In.");
+  await voiceDone();
+  await clickCur();
+  document.getElementById('lb').classList.add('press'); await W(280); document.getElementById('lb').classList.remove('press');
+  toast('Welcome back, Rita 👋');
+  await W(800);
+
+  /* S2 DASHBOARD */
+  setScene(2,"Team dashboard — Ervin's review pending");
+  say("Rita lands on her My Team Reviews dashboard. Sarah Chen has already submitted. Ervin Kamara is flagged — the HPREC checklist must be completed before his evaluation can open.");
+  show('s2');
+  await voiceDone(); await W(600);
+
+  p=getPos('erow');
+  await moveCur(p.x,p.y);
+  document.getElementById('erow').style.background='#fef3c7';
+  await W(P.long);
+  say("Rita clicks on Ervin's row to open his review.");
+  await voiceDone();
+  await clickCur(); await W(600);
+
+  /* S3 LOCKED */
+  setScene(3,'Evaluation form locked — HPREC required');
+  say("The performance evaluation form is completely locked. Workday blocks access until the HPREC checklist is completed. This is the mandatory pre-evaluation gate — designed to prevent visibility-driven appraisal bias.");
+  show('s3');
+  await voiceDone(); await W(800);
+
+  p=getPos('startCL');
+  await moveCur(p.x,p.y); await W(400);
+  say("Rita clicks Start Equity Checklist to begin.");
+  await voiceDone();
+  await clickCur();
+  toast('HPREC checklist loaded for Ervin Kamara');
+  await W(600);
+
+  /* S4 CHECKLIST */
+  setScene(4,'Domain A — Is my rating based on real work?');
+  say("The HPREC checklist loads. Progress is at zero and risk is high. Rita works through all five domains. Domain A checks that the rating is based on real documented work — not impressions.");
+  show('s4');
+  await voiceDone(); await W(600);
+
+  say("Item A1 — Rita confirms she can name at least three specific pieces of work Ervin completed. She ticks it and the evidence box opens.");
+  await voiceDone();
+  await doTickEv('A1',[
+    ['f-A1-1','Q2 API refactor — Jira ENG-4521',false],
+    ['f-A1-2','Authentication module — GitHub PR #892',false],
+    ['f-A1-3','Sprint 14 documentation — Confluence',false],
+    ['f-A1-s','GitHub',true],
+  ]);
+  say("Item A2 — she reviewed Ervin's actual task records and project files, not just memory from meetings.");
+  await voiceDone();
+  await doTickEv('A2',[
+    ['f-A2-1','GitHub commits and Jira sprint board',false],
+    ['f-A2-s','GitHub',true],
+  ]);
+  say("Item A3 — chat reply speed is not used as a productivity measure.");
+  await voiceDone();
+  await doTickSimple('A3');
+  say("Item A4 — uncertainty about remote effort has not clouded this rating. Domain A is complete.");
+  await voiceDone();
+  await doTickSimple('A4');
+
+  setScene(5,'Domains B, C, D and E');
+  say("Domain B — am I rating work or office presence?");
+  await voiceDone();
+  await doTickSimple('B1');
+  say("Two employees with the same results get the same rating regardless of where they work. This is the equity test.");
+  await voiceDone();
+  await doTickSimple('B2');
+  await doTickSimple('B3');
+  say("Item B4 requires evidence — Rita names a colleague who worked directly with Ervin.");
+  await voiceDone();
+  await doTickEv('B4',[
+    ['f-B4-1','James Osei, Backend Lead',false],
+    ['f-B4-s','Direct conversation',true],
+  ]);
+  say("Domain C — checking her own assumptions. Would this rating change if Ervin had been in the office every day?");
+  await voiceDone();
+  await doTickSimple('C1');
+  say("Not seeing someone daily can make their effort feel invisible — she has not let that drive this rating.");
+  await voiceDone();
+  await doTickSimple('C2');
+  await doTickSimple('C3');
+  await doTickSimple('C4');
+  say("Domain D — did Ervin get a fair opportunity to perform? Equal access to meaningful work and visibility.");
+  await voiceDone();
+  say("He led the Q2 microservices architecture review — recorded in Jira.");
+  await voiceDone();
+  await doTickEv('D1',[
+    ['f-D1-1','Led Q2 microservices architecture review',false],
+    ['f-D1-s','Jira',true],
+  ]);
+  await doTickSimple('D2');
+  say("Item D3 — Ervin's individual contribution must not be merged into group credit. Direct finding from our Dell Technologies case.");
+  await voiceDone();
+  await doTickEv('D3',[
+    ['f-D3-1','Sole owner of backend optimisation — 40% latency reduction',false],
+  ]);
+  await doTickSimple('D4');
+  say("Domain E — the final gate. Can Rita stand behind this rating?");
+  await voiceDone();
+  await doTickSimple('E1');
+  say("Ervin meets expectations so Rita writes N/A for the below-expectations example fields.");
+  await voiceDone();
+  await doTickEv('E2',[
+    ['f-E2-1','N/A — rating meets expectations',false],
+    ['f-E2-2','N/A — rating meets expectations',false],
+  ]);
+  await doTickSimple('E3');
+  say("Rita could explain this rating to Ervin today using specific work examples. All 20 items are now confirmed.");
+  await voiceDone();
+  await doTickSimple('E4');
+
+  toast('✅ All 20 items confirmed — Score 8/8');
+  await W(P.long);
+
+  /* S6 UNLOCK */
+  setScene(6,'Score 8/8 — evaluation form unlocks');
+  await scrollTo('subBtn');
+  say("The submission gate has turned green. Score 8 out of 8. Low bias risk. The evaluation form is now unlocked.");
+  await voiceDone(); await W(600);
+  p=getPos('subBtn');
+  await moveCur(p.x,p.y); await W(800);
+  say("Rita clicks to open the evaluation form.");
+  await voiceDone();
+  await clickCur();
+  toast('✅ HPREC passed — evaluation form unlocked for Ervin Kamara');
+  await W(600);
+
+  say("Success. Score 8 out of 8. Saved to the HR audit trail automatically.");
+  document.getElementById('ts').textContent=new Date().toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  show('s5');
+  await voiceDone(); await W(1200);
+
+  p=getPos('openEval');
+  await moveCur(p.x,p.y); await W(800);
+  say("She opens the evaluation form.");
+  await voiceDone();
+  await clickCur(); await W(600);
+
+  /* S7 EVAL FORM */
+  setScene(7,'Evaluation form — fully accessible');
+  say("The performance evaluation form is now fully open. Green border. HPREC completed banner at the top. Rita fills in Ervin's rating, achievements, development areas, and promotion recommendation — all grounded in documented evidence.");
+  show('s6');
+  await voiceDone(); await W(P.long);
+
+  p=getPos('finalSub');
+  await moveCur(p.x,p.y); await W(800);
+  say("She clicks Submit Evaluation to send the completed review to HR.");
+  await voiceDone();
+  await clickCur();
+  toast('✅ Evaluation submitted to HR — Ervin Kamara · Mid-Year 2026');
+  BAR.style.width='100%';
+  await W(600);
+  say("And that is the HPREC in action. A bias-aware, evidence-driven performance review gate built directly into Workday. Thank you.");
+  await voiceDone();
+  await W(800);
+  stopPing();
+
+  SCN.textContent='Demo complete  ·  Click Replay to watch again';
+  document.getElementById('rpl').style.display='block';
+}
+
+function startDemo(voice){
+  VON = !!voice;
+  document.getElementById('ov').style.opacity='0';
+  document.getElementById('ov').style.transition='opacity 0.5s';
+  setTimeout(()=>{
+    document.getElementById('ov').remove();
+    CUR.style.display='block';
+    BAR.style.display='block';
+    SCN.style.display='block';
+    if(VON){ startPing(); loadVoice().then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(runDemo,200)))); }
+    else { requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(runDemo,200))); }
+  },520);
+}
+</script>
+</html>
